@@ -3,6 +3,8 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio 15
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MCPForUnity.Editor", "MCPForUnity.Editor.csproj", "{5BC880EC-635D-A3C1-9DB7-FFF5FFA0FAD3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Assembly-CSharp", "Assembly-CSharp.csproj", "{227F3E17-D359-5E77-68A4-1FA365F3D05E}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MCPForUnity.Runtime", "MCPForUnity.Runtime.csproj", "{F9844D8E-F76B-A1C7-E55A-CB07D4EC965A}"
 EndProject
 Global
@@ -15,6 +17,10 @@ Global
 		{5BC880EC-635D-A3C1-9DB7-FFF5FFA0FAD3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{5BC880EC-635D-A3C1-9DB7-FFF5FFA0FAD3}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{5BC880EC-635D-A3C1-9DB7-FFF5FFA0FAD3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{227F3E17-D359-5E77-68A4-1FA365F3D05E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{227F3E17-D359-5E77-68A4-1FA365F3D05E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{227F3E17-D359-5E77-68A4-1FA365F3D05E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{227F3E17-D359-5E77-68A4-1FA365F3D05E}.Release|Any CPU.Build.0 = Release|Any CPU
 		{F9844D8E-F76B-A1C7-E55A-CB07D4EC965A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{F9844D8E-F76B-A1C7-E55A-CB07D4EC965A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F9844D8E-F76B-A1C7-E55A-CB07D4EC965A}.Release|Any CPU.ActiveCfg = Release|Any CPU

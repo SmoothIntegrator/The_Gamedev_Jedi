@@ -65,10 +65,10 @@
     <Compile Include="Assets\MCPForUnity\Editor\Tools\ExecuteMenuItem.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Tools\BatchExecute.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Clients\Configurators\AntigravityConfigurator.cs" />
+    <Compile Include="Assets\MCPForUnity\Editor\Tools\Vfx\TrailRead.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Helpers\CodexConfigHelper.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Helpers\RendererHelpers.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Clients\IMcpClientConfigurator.cs" />
-    <Compile Include="Assets\MCPForUnity\Editor\Tools\Vfx\TrailRead.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Clients\Configurators\TraeConfigurator.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Tools\GameObjects\GameObjectCreate.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Dependencies\PlatformDetectors\LinuxPlatformDetector.cs" />
@@ -101,8 +101,8 @@
     <Compile Include="Assets\MCPForUnity\Editor\AssemblyInfo.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Helpers\StringCaseUtility.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Helpers\GameObjectSerializer.cs" />
-    <Compile Include="Assets\MCPForUnity\Editor\Clients\Configurators\OpenCodeConfigurator.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Tools\ManageTexture.cs" />
+    <Compile Include="Assets\MCPForUnity\Editor\Clients\Configurators\OpenCodeConfigurator.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Helpers\TextureOps.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Clients\McpClientRegistry.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Constants\EditorPrefKeys.cs" />
@@ -111,8 +111,8 @@
     <Compile Include="Assets\MCPForUnity\Editor\Services\TestJobManager.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Services\Transport\Transports\StdioTransportClient.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Tools\McpForUnityToolAttribute.cs" />
-    <Compile Include="Assets\MCPForUnity\Editor\Helpers\Response.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Resources\Tests\GetTests.cs" />
+    <Compile Include="Assets\MCPForUnity\Editor\Helpers\Response.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Helpers\TelemetryHelper.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Services\Transport\IMcpTransportClient.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Tools\Vfx\VfxGraphWrite.cs" />
@@ -156,8 +156,8 @@
     <Compile Include="Assets\MCPForUnity\Editor\Services\BridgeControlService.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Clients\Configurators\CursorConfigurator.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Clients\Configurators\RiderConfigurator.cs" />
-    <Compile Include="Assets\MCPForUnity\Editor\Services\ServerManagementService.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Helpers\HttpEndpointUtility.cs" />
+    <Compile Include="Assets\MCPForUnity\Editor\Services\ServerManagementService.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Services\HttpBridgeReloadHandler.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Services\TestRunnerService.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Resources\Editor\ActiveTool.cs" />
@@ -177,9 +177,9 @@
     <Compile Include="Assets\MCPForUnity\Editor\Services\IServerManagementService.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Resources\Project\ProjectInfo.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Windows\MCPForUnityEditorWindow.cs" />
-    <Compile Include="Assets\MCPForUnity\Editor\Models\MCPConfigServer.cs" />
-    <Compile Include="Assets\MCPForUnity\Editor\Migrations\LegacyServerSrcMigration.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Windows\MCPSetupWindow.cs" />
+    <Compile Include="Assets\MCPForUnity\Editor\Migrations\LegacyServerSrcMigration.cs" />
+    <Compile Include="Assets\MCPForUnity\Editor\Models\MCPConfigServer.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\McpCiBoot.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Services\McpEditorShutdownCleanup.cs" />
     <Compile Include="Assets\MCPForUnity\Editor\Services\Server\TerminalLauncher.cs" />
@@ -641,12 +641,12 @@
       <HintPath>Library\PackageCache\com.unity.visualscripting@1.9.4\Runtime\VisualScripting.Flow\Dependencies\NCalc\Unity.VisualScripting.Antlr3.Runtime.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Unity.VisualScripting.TextureAssets">
-      <HintPath>Library\PackageCache\com.unity.visualscripting@1.9.4\Editor\VisualScripting.Core\EditorAssetResources\Unity.VisualScripting.TextureAssets.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
     <Reference Include="Newtonsoft.Json">
       <HintPath>Library\PackageCache\com.unity.nuget.newtonsoft-json@3.2.1\Runtime\Newtonsoft.Json.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Unity.VisualScripting.TextureAssets">
+      <HintPath>Library\PackageCache\com.unity.visualscripting@1.9.4\Editor\VisualScripting.Core\EditorAssetResources\Unity.VisualScripting.TextureAssets.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="nunit.framework">

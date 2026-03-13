@@ -3,9 +3,9 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public class PlayerMovement : MonoBehaviour
 {
-    public float moveSpeed = 5f;
+    public float moveSpeed = 7.5f;
     public float gravity = -9.81f;
-    public float mouseSensitivity = 100f;
+    public float mouseSensitivity = 150f;
 
     public Transform playerCamera;
 
@@ -53,3 +53,4 @@ public class PlayerMovement : MonoBehaviour
         transform.Rotate(Vector3.up * mouseX);
     }
 }
+

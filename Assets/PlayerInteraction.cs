@@ -5,14 +5,18 @@ public class PlayerInteraction : MonoBehaviour
     public float interactRange = 3f;
     
     public Vector3 inspectionRotationOffset = new Vector3(90f, 0f, 0f);
-    public Transform holdPosition;
+    
+    public DialogueManager dialogueManager;
+public Transform holdPosition;
 
     private GameObject heldObject;
     private Vector3 originalPosition;
     private Quaternion originalRotation;
     private Vector3 originalScale;
     private Transform originalParent;
-    private Camera _camera;
+    
+    private bool hasHeardBrutus;
+private Camera _camera;
 
     private void Awake()
     {
@@ -46,7 +50,17 @@ public class PlayerInteraction : MonoBehaviour
                     {
                         heldObject.transform.SetParent(holdPosition);
                         heldObject.transform.localPosition = Vector3.zero;
-                        heldObject.transform.localRotation = Quaternion.Euler(inspectionRotationOffset);
+                        
+
+                    if (!hasHeardBrutus && dialogueManager != null)
+                    {
+                        dialogueManager.ShowDialogue(
+                            "BRUTUS",
+                            "Welcome to your trial, Jay Cee. I am Brutus, your guide through the dark. You are entombed within these walls, and no amount of force will grant you passage. You must conquer the room with your intellect. Heed my warning: meaning is born at the center and flows to the edge. There is a painting to the right of the door. I have always found it... rather interesting. Take a moment to look at it before we leave.",
+                            15f);
+                        hasHeardBrutus = true;
+                    }
+heldObject.transform.localRotation = Quaternion.Euler(inspectionRotationOffset);
                     }
                 }
                 else if (hit.collider != null && hit.collider.CompareTag("PasswordDoor") && Input.GetKeyDown(KeyCode.E))

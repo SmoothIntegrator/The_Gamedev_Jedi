@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 [RequireComponent(typeof(CharacterController))]
 public class PlayerMovement : MonoBehaviour
@@ -16,6 +16,21 @@ public class PlayerMovement : MonoBehaviour
     private void Start()
     {
         _controller = GetComponent<CharacterController>();
+        if (playerCamera == null)
+        {
+            Camera cam = GetComponentInChildren<Camera>();
+            if (cam != null)
+            {
+                playerCamera = cam.transform;
+            }
+        }
+
+        // Start looking straight ahead (fixes scenes where the camera is authored looking down).
+        _xRotation = 0f;
+        if (playerCamera != null)
+        {
+            playerCamera.localRotation = Quaternion.Euler(0f, 0f, 0f);
+        }
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
     }

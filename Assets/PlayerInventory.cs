@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -40,17 +40,39 @@ public class PlayerInventory : MonoBehaviour
         }
 
         _itemIds.Add(itemId);
-        _items.Add(new InventoryItemEntry
-        {
-            itemId = itemId,
-            displayName = inspectable != null ? inspectable.GetDisplayName() : itemObject.name.Replace('_', ' '),
-            inspectionImage = inspectable != null ? inspectable.inspectionImage : null,
-            readableText = inspectable != null ? inspectable.readableText : string.Empty,
-            sourceObject = itemObject
-        });
+        _items.Add(BuildEntry(itemId, itemObject, inspectable));
 
         InventoryChanged?.Invoke();
         return true;
+    }
+
+    // Useful for items that can be equipped/put-away repeatedly (like the torch).
+    public bool StoreOrUpdate(string itemId, GameObject itemObject, InspectableItem inspectable)
+    {
+        if (string.IsNullOrWhiteSpace(itemId))
+        {
+            return false;
+        }
+
+        if (_itemIds.Contains(itemId))
+        {
+            InventoryItemEntry entry = _items.Find(i => i != null && i.itemId == itemId);
+            if (entry == null)
+            {
+                return false;
+            }
+
+            InventoryItemEntry updated = BuildEntry(itemId, itemObject, inspectable);
+            entry.displayName = updated.displayName;
+            entry.inspectionImage = updated.inspectionImage;
+            entry.readableText = updated.readableText;
+            entry.sourceObject = updated.sourceObject;
+
+            InventoryChanged?.Invoke();
+            return true;
+        }
+
+        return Store(itemId, itemObject, inspectable);
     }
 
     public InventoryItemEntry GetItem(int index)
@@ -61,5 +83,21 @@ public class PlayerInventory : MonoBehaviour
         }
 
         return _items[index];
+    }
+
+    private static InventoryItemEntry BuildEntry(string itemId, GameObject itemObject, InspectableItem inspectable)
+    {
+        string display = inspectable != null
+            ? inspectable.GetDisplayName()
+            : (itemObject != null ? itemObject.name.Replace('_', ' ') : itemId);
+
+        return new InventoryItemEntry
+        {
+            itemId = itemId,
+            displayName = display,
+            inspectionImage = inspectable != null ? inspectable.inspectionImage : null,
+            readableText = inspectable != null ? inspectable.readableText : string.Empty,
+            sourceObject = itemObject
+        };
     }
 }

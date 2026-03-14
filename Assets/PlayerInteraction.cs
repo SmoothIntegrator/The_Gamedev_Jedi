@@ -22,6 +22,13 @@ public class PlayerInteraction : MonoBehaviour
     public float inventoryThumbSize = 120f;
     public float inventoryThumbPadding = 14f;
 
+
+    [Header("Held Items")]
+    public Transform heldItemSocket;
+    [Header("Debug")]
+    public bool debugInteractionLogs = false;
+
+
     [Header("References")]
     public DialogueManager dialogueManager;
     public MonoBehaviour playerMovementScript;
@@ -56,6 +63,13 @@ public class PlayerInteraction : MonoBehaviour
     // Inventory state
     private Vector2 _inventoryGridScroll;
 
+    // Held items
+    private TorchPickup _heldTorch;
+
+
+    // UI feedback
+    private string _toastMessage;
+    private float _toastUntil;
     private bool _hasHeardBrutus;
 
     private void Awake()
@@ -99,22 +113,24 @@ public class PlayerInteraction : MonoBehaviour
             return;
         }
 
+        if (Input.GetKeyDown(KeyCode.F) && _heldTorch != null && _heldTorch.IsHeld)
+        {
+            StashHeldTorch();
+            return;
+        }
+
         if (Input.GetKeyDown(inventoryKey))
         {
             OpenInventory();
             return;
         }
 
-        if (Input.GetMouseButtonDown(1))
+        if (Input.GetKeyDown(KeyCode.E))
         {
-            TryInspectTarget();
+            TryUseTarget();
             return;
         }
 
-        if (Input.GetKeyDown(KeyCode.E))
-        {
-            TryOpenDoor();
-        }
     }
 
     private void HandleInspectInput()
@@ -133,7 +149,22 @@ public class PlayerInteraction : MonoBehaviour
             return;
         }
 
-        if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Q))
+        // In inventory-inspect mode, E equips usable items (torch for now).
+        if (_inspectedInventoryEntry != null && Input.GetKeyDown(KeyCode.E))
+        {
+            if (debugInteractionLogs)
+            {
+                string name = _inspectedInventoryEntry != null ? _inspectedInventoryEntry.displayName : "(null)";
+                Debug.Log($"[Inventory Inspect] E pressed. Trying to equip: {name}");
+            }
+
+            if (TryEquipInspectedInventoryItem())
+            {
+                return;
+            }
+        }
+
+        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Q))
         {
             if (_inspectingInventoryItem)
             {
@@ -159,6 +190,7 @@ public class PlayerInteraction : MonoBehaviour
         }
     }
 
+
     private void HandleInventoryInput()
     {
         if (Input.GetKeyDown(inventoryKey) || Input.GetKeyDown(KeyCode.Escape))
@@ -167,12 +199,28 @@ public class PlayerInteraction : MonoBehaviour
         }
     }
 
-    private void TryInspectTarget()
+    private void TryUseTarget()
     {
         if (!TryGetLookTarget(out RaycastHit hit))
         {
             return;
         }
+
+        DoorLock doorLock = hit.collider.GetComponentInParent<DoorLock>();
+        if (doorLock != null)
+        {
+            doorLock.OpenDoorUI();
+            return;
+        }
+        TorchPickup torch = hit.collider.GetComponentInParent<TorchPickup>();
+        if (torch != null && !torch.IsHeld)
+        {
+            Transform socket = heldItemSocket != null ? heldItemSocket : transform;
+            torch.PickUp(socket);
+            _heldTorch = torch;
+            return;
+        }
+
 
         if (!hit.collider.CompareTag(inspectableTag))
         {
@@ -180,21 +228,6 @@ public class PlayerInteraction : MonoBehaviour
         }
 
         StartWorldInspection(hit.collider.gameObject);
-    }
-
-    private void TryOpenDoor()
-    {
-        if (!TryGetLookTarget(out RaycastHit hit))
-        {
-            return;
-        }
-
-
-        DoorLock doorLock = hit.collider.GetComponentInParent<DoorLock>();
-        if (doorLock != null)
-        {
-            doorLock.OpenDoorUI();
-        }
     }
 
     private bool TryGetLookTarget(out RaycastHit hit)
@@ -362,6 +395,84 @@ public class PlayerInteraction : MonoBehaviour
         ExitInspectionToWorld();
     }
 
+
+    private void StashHeldTorch()
+    {
+        if (_heldTorch == null)
+        {
+            return;
+        }
+
+        GameObject torchObject = _heldTorch.gameObject;
+        InspectableItem inspectable = torchObject.GetComponentInParent<InspectableItem>();
+        string itemId = torchObject.scene.name + ":" + torchObject.name;
+
+        // Ensure the torch exists in inventory, but always put it away from the player.
+        if (_inventory != null)
+        {
+            _inventory.StoreOrUpdate(itemId, torchObject, inspectable);
+        }
+
+        _heldTorch.PutAway();
+        _heldTorch = null;
+        torchObject.SetActive(false);
+
+        if (debugInteractionLogs)
+        {
+            Debug.Log("[World] Torch stashed.");
+        }
+    }
+
+
+    private bool TryEquipInspectedInventoryItem()
+    {
+        if (_inspectedInventoryEntry == null || _inspectedInventoryEntry.sourceObject == null)
+        {
+            if (debugInteractionLogs)
+            {
+                Debug.Log("[Inventory Inspect] Equip failed: inspected entry or sourceObject is null.");
+            }
+            return false;
+        }
+
+        TorchPickup torch = _inspectedInventoryEntry.sourceObject.GetComponentInParent<TorchPickup>();
+        if (torch == null)
+        {
+            torch = _inspectedInventoryEntry.sourceObject.GetComponentInChildren<TorchPickup>(true);
+        }
+        if (torch == null)
+        {
+            if (debugInteractionLogs)
+            {
+                Debug.Log("[Inventory Inspect] Equip failed: item is not a TorchPickup.");
+            }
+            return false;
+        }
+
+        // If already held, do nothing (prevents weird re-parent loops).
+        if (torch.IsHeld)
+        {
+            if (debugInteractionLogs)
+            {
+                Debug.Log("[Inventory Inspect] Equip skipped: torch is already held.");
+            }
+            return false;
+        }
+
+        _inspectedInventoryEntry.sourceObject.SetActive(true);
+        Transform socket = heldItemSocket != null ? heldItemSocket : transform;
+        torch.PickUp(socket);
+        _heldTorch = torch;
+
+        if (debugInteractionLogs)
+        {
+            Debug.Log("[Inventory Inspect] Equipped torch.");
+        }
+
+        ExitInspectionToWorld();
+        return true;
+    }
+
     private void OpenInventory()
     {
         _mode = Mode.Inventory;
@@ -420,9 +531,14 @@ public class PlayerInteraction : MonoBehaviour
         }
 
         string prompt = null;
-        if (hit.collider.CompareTag(inspectableTag))
+        TorchPickup torch = hit.collider.GetComponentInParent<TorchPickup>();
+        if (torch != null && !torch.IsHeld)
         {
-            prompt = "Right-click to inspect";
+            prompt = "Press E to pick up";
+        }
+        else if (hit.collider.CompareTag(inspectableTag))
+        {
+            prompt = "Press E to inspect";
         }
         else if (hit.collider.GetComponentInParent<DoorLock>() != null)
         {
@@ -476,8 +592,16 @@ public class PlayerInteraction : MonoBehaviour
         }
 
         string instructions = _inspectingInventoryItem
-            ? "Q / Esc / RMB: Back    Tab: Inventory"
-            : "F: Stash    Q / Esc / RMB: Put down    Tab: Inventory";
+            ? "Q / Esc: Back    Tab: Inventory"
+            : "F: Stash    Q / Esc: Put down    Tab: Inventory";
+
+        if (_inspectingInventoryItem && _inspectedInventoryEntry != null && _inspectedInventoryEntry.sourceObject != null)
+        {
+            if ((_inspectedInventoryEntry.sourceObject.GetComponentInParent<TorchPickup>() != null || _inspectedInventoryEntry.sourceObject.GetComponentInChildren<TorchPickup>(true) != null))
+            {
+                instructions += "    E: Use";
+            }
+        }
 
         if (image != null && !string.IsNullOrWhiteSpace(text))
         {
@@ -616,6 +740,27 @@ public class PlayerInteraction : MonoBehaviour
         GUILayout.EndArea();
     }
 
+    private void ShowToast(string message, float seconds = 1.5f)
+    {
+        _toastMessage = message;
+        _toastUntil = Time.unscaledTime + Mathf.Max(0.1f, seconds);
+    }
+
+    private void DrawToast()
+    {
+        if (string.IsNullOrEmpty(_toastMessage) || Time.unscaledTime > _toastUntil)
+        {
+            return;
+        }
+
+        Rect r = new Rect(24f, Screen.height - 70f, Screen.width - 48f, 40f);
+        Color prev = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.55f);
+        GUI.DrawTexture(r, Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        GUI.Label(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, 24f), _toastMessage);
+        GUI.color = prev;
+    }
     private void DrawDimBackground(float alpha)
     {
         Color previousColor = GUI.color;
@@ -654,3 +799,8 @@ public class PlayerInteraction : MonoBehaviour
         return new Rect(x, y, drawWidth, drawHeight);
     }
 }
+
+
+
+
+

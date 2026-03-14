@@ -1,3 +1,7 @@
-Library/Bee/buildprogram0.traceevents
-/Logs
-/Library
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+UserSettings/

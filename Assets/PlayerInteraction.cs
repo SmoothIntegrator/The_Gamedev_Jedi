@@ -1,90 +1,656 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 public class PlayerInteraction : MonoBehaviour
 {
+    [Header("Interaction")]
     public float interactRange = 3f;
-    
-    public Vector3 inspectionRotationOffset = new Vector3(90f, 0f, 0f);
-    
-    public DialogueManager dialogueManager;
-public Transform holdPosition;
+    public string inspectableTag = "Interactable";
+    public string doorTag = "PasswordDoor";
+    public KeyCode inventoryKey = KeyCode.Tab;
 
-    private GameObject heldObject;
-    private Vector3 originalPosition;
-    private Quaternion originalRotation;
-    private Vector3 originalScale;
-    private Transform originalParent;
-    
-    private bool hasHeardBrutus;
-private Camera _camera;
+    [Header("Inspection")]
+    public Vector3 inspectionRotationOffset = new Vector3(90f, 0f, 0f);
+    public float inspectDistance = 0.7f;
+    public float inspectScaleMultiplier = 1.4f;
+
+    [Header("Inspect View Look")]
+    [Range(0.5f, 1.1f)] public float inspectImageBrightness = 0.9f;
+    [Range(0f, 1f)] public float inspectImageFrameAlpha = 0.65f;
+    [Range(0f, 1f)] public float inspectImageShadowAlpha = 0.22f;
+
+    [Header("Inventory UI")]
+    public float inventoryThumbSize = 120f;
+    public float inventoryThumbPadding = 14f;
+
+    [Header("References")]
+    public DialogueManager dialogueManager;
+    public MonoBehaviour playerMovementScript;
+
+    private enum Mode
+    {
+        World,
+        Inspecting,
+        Inventory
+    }
+
+    private Mode _mode;
+    private Camera _camera;
+    private PlayerInventory _inventory;
+
+    // World inspection state
+    private GameObject _inspectedObject;
+    private InspectableItem _currentInspectable;
+    private Transform _originalParent;
+    private Vector3 _originalPosition;
+    private Quaternion _originalRotation;
+    private Vector3 _originalScale;
+
+    // Inventory inspection state
+    private bool _inspectingInventoryItem;
+    private InventoryItemEntry _inspectedInventoryEntry;
+
+    // Shared inspect UI state
+    private bool _textOpen;
+    private Vector2 _textScroll;
+
+    // Inventory state
+    private Vector2 _inventoryGridScroll;
+
+    private bool _hasHeardBrutus;
 
     private void Awake()
     {
         _camera = GetComponent<Camera>();
+        if (_camera == null)
+        {
+            _camera = Camera.main;
+        }
+
+        if (playerMovementScript == null)
+        {
+            playerMovementScript = GetComponentInParent<PlayerMovement>();
+        }
+
+        _inventory = GetComponentInParent<PlayerInventory>();
+        if (_inventory == null)
+        {
+            GameObject inventoryHost = playerMovementScript != null ? playerMovementScript.gameObject : transform.root.gameObject;
+            _inventory = inventoryHost.GetComponent<PlayerInventory>();
+            if (_inventory == null)
+            {
+                _inventory = inventoryHost.AddComponent<PlayerInventory>();
+            }
+        }
+
+        _mode = Mode.World;
     }
 
     private void Update()
     {
-        if (!Input.GetKeyDown(KeyCode.E))
+        if (_mode == Mode.Inspecting)
+        {
+            HandleInspectInput();
+            return;
+        }
+
+        if (_mode == Mode.Inventory)
+        {
+            HandleInventoryInput();
+            return;
+        }
+
+        if (Input.GetKeyDown(inventoryKey))
+        {
+            OpenInventory();
+            return;
+        }
+
+        if (Input.GetMouseButtonDown(1))
+        {
+            TryInspectTarget();
+            return;
+        }
+
+        if (Input.GetKeyDown(KeyCode.E))
+        {
+            TryOpenDoor();
+        }
+    }
+
+    private void HandleInspectInput()
+    {
+        if (Input.GetKeyDown(inventoryKey))
+        {
+            if (_inspectingInventoryItem)
+            {
+                ReturnToInventory();
+            }
+            else
+            {
+                PutItemBackDown();
+                OpenInventory();
+            }
+            return;
+        }
+
+        if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Q))
+        {
+            if (_inspectingInventoryItem)
+            {
+                ReturnToInventory();
+            }
+            else
+            {
+                PutItemBackDown();
+            }
+            return;
+        }
+
+        if (!_inspectingInventoryItem && Input.GetKeyDown(KeyCode.F))
+        {
+            StashCurrentItem();
+            return;
+        }
+
+        // LMB toggles readable text, when available.
+        if (Input.GetMouseButtonDown(0) && CanToggleText())
+        {
+            _textOpen = !_textOpen;
+        }
+    }
+
+    private void HandleInventoryInput()
+    {
+        if (Input.GetKeyDown(inventoryKey) || Input.GetKeyDown(KeyCode.Escape))
+        {
+            CloseInventory();
+        }
+    }
+
+    private void TryInspectTarget()
+    {
+        if (!TryGetLookTarget(out RaycastHit hit))
         {
             return;
         }
 
-        if (heldObject == null)
+        if (!hit.collider.CompareTag(inspectableTag))
         {
-            Ray ray = _camera != null
-                ? _camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f))
-                : new Ray(transform.position, transform.forward);
+            return;
+        }
 
-            if (Physics.Raycast(ray, out RaycastHit hit, interactRange))
+        StartWorldInspection(hit.collider.gameObject);
+    }
+
+    private void TryOpenDoor()
+    {
+        if (!TryGetLookTarget(out RaycastHit hit))
+        {
+            return;
+        }
+
+
+        DoorLock doorLock = hit.collider.GetComponentInParent<DoorLock>();
+        if (doorLock != null)
+        {
+            doorLock.OpenDoorUI();
+        }
+    }
+
+    private bool TryGetLookTarget(out RaycastHit hit)
+    {
+        Ray ray = _camera != null
+            ? _camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f))
+            : new Ray(transform.position, transform.forward);
+
+        return Physics.Raycast(ray, out hit, interactRange);
+    }
+
+    private void StartWorldInspection(GameObject target)
+    {
+        _inspectedObject = target;
+        _currentInspectable = target.GetComponentInParent<InspectableItem>();
+        _originalParent = target.transform.parent;
+        _originalPosition = target.transform.position;
+        _originalRotation = target.transform.rotation;
+        _originalScale = target.transform.localScale;
+
+        _inspectingInventoryItem = false;
+        _inspectedInventoryEntry = null;
+
+        _textOpen = false;
+        _textScroll = Vector2.zero;
+
+        bool imageOnly = _currentInspectable != null && _currentInspectable.inspectionImage != null;
+        if (!imageOnly)
+        {
+            ShowInspectableObject(target);
+        }
+
+        _mode = Mode.Inspecting;
+        SetPlayerControlEnabled(false);
+        SetCursorVisible(true);
+
+        if (!_hasHeardBrutus && dialogueManager != null)
+        {
+            dialogueManager.ShowDialogue(
+                "BRUTUS",
+                "Welcome to your trial, Jay Cee. I am Brutus, your guide through the dark. You are entombed within these walls, and no amount of force will grant you passage. You must conquer the room with your intellect. Heed my warning: meaning is born at the center and flows to the edge. There is a painting to the right of the door. I have always found it... rather interesting. Take a moment to look at it before we leave.",
+                15f);
+            _hasHeardBrutus = true;
+        }
+    }
+
+    private void StartInventoryInspection(InventoryItemEntry entry)
+    {
+        _inspectedObject = null;
+        _currentInspectable = null;
+        _originalParent = null;
+
+        _inspectingInventoryItem = true;
+        _inspectedInventoryEntry = entry;
+
+        _textOpen = false;
+        _textScroll = Vector2.zero;
+
+        _mode = Mode.Inspecting;
+        // We are already frozen/visible in inventory, but keep it consistent.
+        SetPlayerControlEnabled(false);
+        SetCursorVisible(true);
+    }
+
+    private void ShowInspectableObject(GameObject target)
+    {
+        float targetDistance = inspectDistance;
+        float targetScaleMultiplier = inspectScaleMultiplier;
+        Vector3 targetRotationOffset = inspectionRotationOffset;
+
+        if (_currentInspectable != null)
+        {
+            if (_currentInspectable.inspectDistanceOverride > 0f)
             {
-                if (hit.collider != null && hit.collider.CompareTag("Interactable"))
-                {
-                    heldObject = hit.collider.gameObject;
-                    originalParent = heldObject.transform.parent;
-                    originalPosition = heldObject.transform.position;
-                    originalRotation = heldObject.transform.rotation;
-                    originalScale = heldObject.transform.localScale;
-
-                    if (holdPosition != null)
-                    {
-                        heldObject.transform.SetParent(holdPosition);
-                        heldObject.transform.localPosition = Vector3.zero;
-                        
-
-                    if (!hasHeardBrutus && dialogueManager != null)
-                    {
-                        dialogueManager.ShowDialogue(
-                            "BRUTUS",
-                            "Welcome to your trial, Jay Cee. I am Brutus, your guide through the dark. You are entombed within these walls, and no amount of force will grant you passage. You must conquer the room with your intellect. Heed my warning: meaning is born at the center and flows to the edge. There is a painting to the right of the door. I have always found it... rather interesting. Take a moment to look at it before we leave.",
-                            15f);
-                        hasHeardBrutus = true;
-                    }
-heldObject.transform.localRotation = Quaternion.Euler(inspectionRotationOffset);
-                    }
-                }
-                else if (hit.collider != null && hit.collider.CompareTag("PasswordDoor") && Input.GetKeyDown(KeyCode.E))
-                {
-                    DoorLock doorLock = hit.collider.GetComponent<DoorLock>();
-                    if (doorLock != null)
-                    {
-                        doorLock.OpenDoorUI();
-                    }
-                }
+                targetDistance = _currentInspectable.inspectDistanceOverride;
             }
+
+            if (_currentInspectable.inspectScaleMultiplierOverride > 0f)
+            {
+                targetScaleMultiplier = _currentInspectable.inspectScaleMultiplierOverride;
+            }
+
+            if (_currentInspectable.HasRotationOverride())
+            {
+                targetRotationOffset = _currentInspectable.inspectionRotationOffsetOverride;
+            }
+        }
+
+        target.transform.SetParent(_camera != null ? _camera.transform : transform);
+        target.transform.localPosition = new Vector3(0f, 0f, targetDistance);
+        target.transform.localRotation = Quaternion.Euler(targetRotationOffset);
+        target.transform.localScale = _originalScale * targetScaleMultiplier;
+    }
+
+    private void PutItemBackDown()
+    {
+        if (_inspectedObject == null)
+        {
+            ExitInspectionToWorld();
+            return;
+        }
+
+        bool imageOnly = _currentInspectable != null && _currentInspectable.inspectionImage != null;
+        if (!imageOnly)
+        {
+            _inspectedObject.transform.SetParent(_originalParent);
+            _inspectedObject.transform.position = _originalPosition;
+            _inspectedObject.transform.rotation = _originalRotation;
+            _inspectedObject.transform.localScale = _originalScale;
+        }
+
+        ExitInspectionToWorld();
+    }
+
+    private void ReturnToInventory()
+    {
+        _inspectingInventoryItem = false;
+        _inspectedInventoryEntry = null;
+        _textOpen = false;
+        _textScroll = Vector2.zero;
+        _mode = Mode.Inventory;
+        SetPlayerControlEnabled(false);
+        SetCursorVisible(true);
+    }
+
+    private void ExitInspectionToWorld()
+    {
+        _inspectedObject = null;
+        _currentInspectable = null;
+        _originalParent = null;
+
+        _inspectingInventoryItem = false;
+        _inspectedInventoryEntry = null;
+
+        _textOpen = false;
+        _textScroll = Vector2.zero;
+
+        _mode = Mode.World;
+        SetPlayerControlEnabled(true);
+        SetCursorVisible(false);
+    }
+
+    private void StashCurrentItem()
+    {
+        if (_inspectedObject == null)
+        {
+            ExitInspectionToWorld();
+            return;
+        }
+
+        string itemId = _inspectedObject.scene.name + ":" + _inspectedObject.name;
+        bool stored = _inventory.Store(itemId, _inspectedObject, _currentInspectable);
+
+        if (stored)
+        {
+            bool imageOnly = _currentInspectable != null && _currentInspectable.inspectionImage != null;
+            if (!imageOnly)
+            {
+                _inspectedObject.transform.SetParent(null);
+            }
+
+            _inspectedObject.SetActive(false);
+        }
+
+        ExitInspectionToWorld();
+    }
+
+    private void OpenInventory()
+    {
+        _mode = Mode.Inventory;
+        _textOpen = false;
+        _textScroll = Vector2.zero;
+        SetPlayerControlEnabled(false);
+        SetCursorVisible(true);
+    }
+
+    private void CloseInventory()
+    {
+        _mode = Mode.World;
+        SetPlayerControlEnabled(true);
+        SetCursorVisible(false);
+    }
+
+    private void SetPlayerControlEnabled(bool isEnabled)
+    {
+        if (playerMovementScript != null)
+        {
+            playerMovementScript.enabled = isEnabled;
+        }
+    }
+
+    private static void SetCursorVisible(bool isVisible)
+    {
+        Cursor.lockState = isVisible ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.visible = isVisible;
+    }
+
+    private void OnGUI()
+    {
+        if (_mode == Mode.World)
+        {
+            DrawWorldPrompt();
+            return;
+        }
+
+        if (_mode == Mode.Inspecting)
+        {
+            DrawInspectOverlay();
+            return;
+        }
+
+        if (_mode == Mode.Inventory)
+        {
+            DrawInventoryOverlay();
+        }
+    }
+
+    private void DrawWorldPrompt()
+    {
+        if (!TryGetLookTarget(out RaycastHit hit))
+        {
+            return;
+        }
+
+        string prompt = null;
+        if (hit.collider.CompareTag(inspectableTag))
+        {
+            prompt = "Right-click to inspect";
+        }
+        else if (hit.collider.GetComponentInParent<DoorLock>() != null)
+        {
+            prompt = "Press E to use keypad";
+        }
+
+        if (string.IsNullOrEmpty(prompt))
+        {
+            return;
+        }
+
+        GUI.Box(new Rect((Screen.width * 0.5f) - 185f, Screen.height - 90f, 370f, 30f), prompt + "    Tab: Inventory");
+    }
+
+    private bool CanToggleText()
+    {
+        if (_inspectingInventoryItem)
+        {
+            return _inspectedInventoryEntry != null
+                && _inspectedInventoryEntry.inspectionImage != null
+                && _inspectedInventoryEntry.HasReadableText();
+        }
+
+        return _currentInspectable != null
+            && _currentInspectable.inspectionImage != null
+            && _currentInspectable.HasReadableText();
+    }
+
+    private void DrawInspectOverlay()
+    {
+        DrawDimBackground(0.82f);
+
+        string title;
+        Texture2D image;
+        string text;
+
+        if (_inspectingInventoryItem && _inspectedInventoryEntry != null)
+        {
+            title = _inspectedInventoryEntry.displayName;
+            image = _inspectedInventoryEntry.inspectionImage;
+            text = _inspectedInventoryEntry.readableText;
         }
         else
         {
-            heldObject.transform.SetParent(originalParent);
-            heldObject.transform.position = originalPosition;
-            heldObject.transform.rotation = originalRotation;
-            heldObject.transform.localScale = originalScale;
-            heldObject = null;
+            title = _currentInspectable != null
+                ? _currentInspectable.GetDisplayName()
+                : (_inspectedObject != null ? _inspectedObject.name.Replace('_', ' ') : "Item");
+
+            image = _currentInspectable != null ? _currentInspectable.inspectionImage : null;
+            text = _currentInspectable != null ? _currentInspectable.readableText : string.Empty;
         }
+
+        string instructions = _inspectingInventoryItem
+            ? "Q / Esc / RMB: Back    Tab: Inventory"
+            : "F: Stash    Q / Esc / RMB: Put down    Tab: Inventory";
+
+        if (image != null && !string.IsNullOrWhiteSpace(text))
+        {
+            instructions += "    LMB: Toggle text";
+        }
+
+        GUI.Box(new Rect(24f, 24f, 860f, 96f), title + "\n\n" + instructions);
+
+        if (image != null)
+        {
+            Rect bounds = _textOpen
+                ? new Rect(44f, 150f, Screen.width * 0.30f, Screen.height * 0.62f)
+                : new Rect(
+                    (Screen.width * 0.18f),
+                    (Screen.height * 0.14f),
+                    Screen.width * 0.64f,
+                    Screen.height * 0.78f);
+
+            Rect imageRect = FitTextureRect(image, bounds);
+            Rect frameRect = new Rect(imageRect.x - 10f, imageRect.y - 10f, imageRect.width + 20f, imageRect.height + 20f);
+
+            Color previousColor = GUI.color;
+            // Subtle drop shadow to separate the image from the dimmed background.
+            if (inspectImageShadowAlpha > 0f)
+            {
+                GUI.color = new Color(0f, 0f, 0f, inspectImageShadowAlpha);
+                GUI.DrawTexture(new Rect(frameRect.x + 6f, frameRect.y + 8f, frameRect.width, frameRect.height), Texture2D.whiteTexture);
+            }
+
+            // Dark frame (avoid bright default GUI.Box which can look like backlight).
+            GUI.color = new Color(0f, 0f, 0f, inspectImageFrameAlpha);
+            GUI.DrawTexture(frameRect, Texture2D.whiteTexture);
+
+            // Slight brightness reduction improves legibility for “paper” textures.
+            float b = Mathf.Clamp(inspectImageBrightness, 0.01f, 2f);
+            GUI.color = new Color(b, b, b, 1f);
+            GUI.DrawTexture(imageRect, image, ScaleMode.ScaleToFit, true);
+            GUI.color = previousColor;
+
+            if (_textOpen && !string.IsNullOrWhiteSpace(text))
+            {
+                DrawTextPanel(new Rect(Screen.width * 0.48f, 140f, Screen.width * 0.42f, Screen.height - 220f), text, ref _textScroll);
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(text))
+        {
+            DrawTextPanel(new Rect(Screen.width * 0.18f, 140f, Screen.width * 0.64f, Screen.height - 220f), text, ref _textScroll);
+        }
+
+    }
+
+    private void DrawInventoryOverlay()
+    {
+        DrawDimBackground(0.86f);
+
+        Rect frame = new Rect(32f, 24f, Screen.width - 64f, Screen.height - 48f);
+        GUI.Box(frame, "Inventory");
+        GUI.Label(new Rect(frame.x + 24f, frame.y + 30f, 700f, 26f), "Tab / Esc: Close    Click a thumbnail to inspect");
+
+        Rect gridRect = new Rect(frame.x + 20f, frame.y + 70f, frame.width - 40f, frame.height - 110f);
+        GUI.Box(gridRect, "");
+
+        DrawInventoryThumbnailGrid(new Rect(gridRect.x + 12f, gridRect.y + 12f, gridRect.width - 24f, gridRect.height - 24f));
+    }
+
+    private void DrawInventoryThumbnailGrid(Rect rect)
+    {
+        int count = _inventory != null ? _inventory.Count : 0;
+        if (count <= 0)
+        {
+            GUI.Label(new Rect(rect.x, rect.y, rect.width, 30f), "Inventory is empty.");
+            return;
+        }
+
+        float cell = Mathf.Max(64f, inventoryThumbSize);
+        float pad = Mathf.Max(6f, inventoryThumbPadding);
+
+        int columns = Mathf.Max(1, Mathf.FloorToInt((rect.width + pad) / (cell + pad)));
+        int rows = Mathf.CeilToInt(count / (float)columns);
+
+        float contentHeight = rows * (cell + pad) + pad;
+        Rect contentRect = new Rect(0f, 0f, rect.width - 20f, contentHeight);
+
+        _inventoryGridScroll = GUI.BeginScrollView(rect, _inventoryGridScroll, contentRect);
+
+        int index = 0;
+        for (int r = 0; r < rows; r++)
+        {
+            for (int c = 0; c < columns; c++)
+            {
+                if (index >= count)
+                {
+                    break;
+                }
+
+                InventoryItemEntry item = _inventory.GetItem(index);
+                Rect cellRect = new Rect(pad + c * (cell + pad), pad + r * (cell + pad), cell, cell);
+
+                // Frame
+                GUI.Box(cellRect, GUIContent.none);
+
+                // Thumbnail
+                if (item != null && item.inspectionImage != null)
+                {
+                    Rect thumbRect = FitTextureRect(item.inspectionImage, new Rect(cellRect.x + 6f, cellRect.y + 6f, cellRect.width - 12f, cellRect.height - 12f));
+                    GUI.DrawTexture(thumbRect, item.inspectionImage, ScaleMode.ScaleToFit, true);
+                }
+                else
+                {
+                    GUI.Label(new Rect(cellRect.x + 8f, cellRect.y + (cellRect.height * 0.5f) - 10f, cellRect.width - 16f, 20f), "(no image)");
+                }
+
+                // Click overlay
+                // Click hotspot
+                if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && cellRect.Contains(Event.current.mousePosition))
+                {
+                    StartInventoryInspection(item);
+                    Event.current.Use();
+                }
+
+                index++;
+            }
+        }
+
+        GUI.EndScrollView();
+    }
+
+    private void DrawTextPanel(Rect panelRect, string text, ref Vector2 scroll)
+    {
+        GUI.Box(panelRect, "Read");
+
+        GUILayout.BeginArea(new Rect(panelRect.x + 16f, panelRect.y + 36f, panelRect.width - 32f, panelRect.height - 52f));
+        scroll = GUILayout.BeginScrollView(scroll);
+        GUILayout.Label(text, GetWrappedTextStyle(18));
+        GUILayout.EndScrollView();
+        GUILayout.EndArea();
+    }
+
+    private void DrawDimBackground(float alpha)
+    {
+        Color previousColor = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, alpha);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = previousColor;
+    }
+
+    private GUIStyle GetWrappedTextStyle(int fontSize)
+    {
+        GUIStyle style = new GUIStyle(GUI.skin.label)
+        {
+            wordWrap = true,
+            fontSize = fontSize,
+            richText = true,
+            alignment = TextAnchor.UpperLeft
+        };
+        style.padding = new RectOffset(6, 6, 6, 6);
+        return style;
+    }
+
+    private Rect FitTextureRect(Texture2D texture, Rect bounds)
+    {
+        float aspect = texture.width / (float)texture.height;
+        float drawWidth = bounds.width;
+        float drawHeight = drawWidth / aspect;
+
+        if (drawHeight > bounds.height)
+        {
+            drawHeight = bounds.height;
+            drawWidth = drawHeight * aspect;
+        }
+
+        float x = bounds.x + (bounds.width - drawWidth) * 0.5f;
+        float y = bounds.y + (bounds.height - drawHeight) * 0.5f;
+        return new Rect(x, y, drawWidth, drawHeight);
     }
 }
-
-
-
-
-

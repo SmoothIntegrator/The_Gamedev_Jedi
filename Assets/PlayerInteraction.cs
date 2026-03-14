@@ -1,4 +1,4 @@
-Ôªøusing UnityEngine;
+using UnityEngine;
 
 public class PlayerInteraction : MonoBehaviour
 {
@@ -174,6 +174,17 @@ public class PlayerInteraction : MonoBehaviour
             return;
         }
 
+        // Toggles the door on Right-Click
+        if (hit.collider.gameObject.name == "Canvas_4" || hit.collider.gameObject.name == "Frame_4")
+        {
+            SecretDoor door = FindObjectOfType<SecretDoor>();
+            if (door != null)
+            {
+                door.ToggleDoor();
+            }
+            return;
+        }
+
         if (!hit.collider.CompareTag(inspectableTag))
         {
             return;
@@ -188,7 +199,6 @@ public class PlayerInteraction : MonoBehaviour
         {
             return;
         }
-
 
         DoorLock doorLock = hit.collider.GetComponentInParent<DoorLock>();
         if (doorLock != null)
@@ -420,6 +430,8 @@ public class PlayerInteraction : MonoBehaviour
         }
 
         string prompt = null;
+
+        // UI ignores the painting completely now!
         if (hit.collider.CompareTag(inspectableTag))
         {
             prompt = "Right-click to inspect";
@@ -511,7 +523,7 @@ public class PlayerInteraction : MonoBehaviour
             GUI.color = new Color(0f, 0f, 0f, inspectImageFrameAlpha);
             GUI.DrawTexture(frameRect, Texture2D.whiteTexture);
 
-            // Slight brightness reduction improves legibility for ‚Äúpaper‚Äù textures.
+            // Slight brightness reduction improves legibility for ìpaperî textures.
             float b = Mathf.Clamp(inspectImageBrightness, 0.01f, 2f);
             GUI.color = new Color(b, b, b, 1f);
             GUI.DrawTexture(imageRect, image, ScaleMode.ScaleToFit, true);

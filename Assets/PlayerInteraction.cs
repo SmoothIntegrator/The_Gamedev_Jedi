@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 public class PlayerInteraction : MonoBehaviour
 {
@@ -17,7 +17,6 @@ public class PlayerInteraction : MonoBehaviour
     [Range(0.5f, 1.1f)] public float inspectImageBrightness = 0.9f;
     [Range(0f, 1f)] public float inspectImageFrameAlpha = 0.65f;
     [Range(0f, 1f)] public float inspectImageShadowAlpha = 0.22f;
-
     [Header("Inventory UI")]
     public float inventoryThumbSize = 120f;
     public float inventoryThumbPadding = 14f;
@@ -85,16 +84,9 @@ public class PlayerInteraction : MonoBehaviour
             playerMovementScript = GetComponentInParent<PlayerMovement>();
         }
 
-        _inventory = GetComponentInParent<PlayerInventory>();
-        if (_inventory == null)
-        {
-            GameObject inventoryHost = playerMovementScript != null ? playerMovementScript.gameObject : transform.root.gameObject;
-            _inventory = inventoryHost.GetComponent<PlayerInventory>();
-            if (_inventory == null)
-            {
-                _inventory = inventoryHost.AddComponent<PlayerInventory>();
-            }
-        }
+        PersistentGameState state = PersistentGameState.GetOrCreate();
+        _inventory = state.Inventory;
+        state.RegisterPlayer(this);
 
         _mode = Mode.World;
     }
@@ -229,6 +221,7 @@ public class PlayerInteraction : MonoBehaviour
             Transform socket = heldItemSocket != null ? heldItemSocket : transform;
             torch.PickUp(socket);
             _heldTorch = torch;
+            PersistentGameState.GetOrCreate().SetTorch(torch, true);
             return;
         }
 
@@ -441,6 +434,7 @@ public class PlayerInteraction : MonoBehaviour
         _heldTorch.PutAway();
         _heldTorch = null;
         torchObject.SetActive(false);
+        PersistentGameState.GetOrCreate().SetTorch(null, false);
 
         if (debugInteractionLogs)
         {
@@ -487,7 +481,8 @@ public class PlayerInteraction : MonoBehaviour
         _inspectedInventoryEntry.sourceObject.SetActive(true);
         Transform socket = heldItemSocket != null ? heldItemSocket : transform;
         torch.PickUp(socket);
-        _heldTorch = torch;
+            _heldTorch = torch;
+            PersistentGameState.GetOrCreate().SetTorch(torch, true);
 
         if (debugInteractionLogs)
         {
@@ -528,6 +523,18 @@ public class PlayerInteraction : MonoBehaviour
         Cursor.visible = isVisible;
     }
 
+    public void SetInventory(PlayerInventory inventory)
+    {
+        if (inventory != null)
+        {
+            _inventory = inventory;
+        }
+    }
+
+    public void SetHeldTorchFromState(TorchPickup torch)
+    {
+        _heldTorch = torch;
+    }
     private void OnGUI()
     {
         if (_mode == Mode.World)
@@ -547,7 +554,6 @@ public class PlayerInteraction : MonoBehaviour
             DrawInventoryOverlay();
         }
     }
-
     private void DrawWorldPrompt()
     {
         if (!TryGetLookTarget(out RaycastHit hit))
@@ -557,8 +563,6 @@ public class PlayerInteraction : MonoBehaviour
 
         string prompt = null;
 
-        // UI ignores the painting completely now!
-        if (hit.collider.CompareTag(inspectableTag))
         TorchPickup torch = hit.collider.GetComponentInParent<TorchPickup>();
         if (torch != null && !torch.IsHeld)
         {
@@ -580,6 +584,7 @@ public class PlayerInteraction : MonoBehaviour
 
         GUI.Box(new Rect((Screen.width * 0.5f) - 185f, Screen.height - 90f, 370f, 30f), prompt + "    Tab: Inventory");
     }
+
 
     private bool CanToggleText()
     {
@@ -663,7 +668,7 @@ public class PlayerInteraction : MonoBehaviour
             GUI.color = new Color(0f, 0f, 0f, inspectImageFrameAlpha);
             GUI.DrawTexture(frameRect, Texture2D.whiteTexture);
 
-            // Slight brightness reduction improves legibility for �paper� textures.
+            // Slight brightness reduction improves legibility for ï¿½paperï¿½ textures.
             float b = Mathf.Clamp(inspectImageBrightness, 0.01f, 2f);
             GUI.color = new Color(b, b, b, 1f);
             GUI.DrawTexture(imageRect, image, ScaleMode.ScaleToFit, true);
@@ -827,7 +832,8 @@ public class PlayerInteraction : MonoBehaviour
         return new Rect(x, y, drawWidth, drawHeight);
     }
 }
-}
+
+
 
 
 

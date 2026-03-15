@@ -1,0 +1,37 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\sunny\\OneDrive\\Documents\\GitHub\\gamedev_jedi2\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{AC1DFB78-7D21-A461-8814-3264A038FC5F}|Assembly-CSharp.csproj|c:\\users\\sunny\\onedrive\\documents\\github\\gamedev_jedi2\\assets\\scripts\\secretdoor.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{AC1DFB78-7D21-A461-8814-3264A038FC5F}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\secretdoor.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 0,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "SecretDoor.cs",
+              "DocumentMoniker": "C:\\Users\\sunny\\OneDrive\\Documents\\GitHub\\gamedev_jedi2\\Assets\\Scripts\\SecretDoor.cs",
+              "RelativeDocumentMoniker": "Assets\\Scripts\\SecretDoor.cs",
+              "ToolTip": "C:\\Users\\sunny\\OneDrive\\Documents\\GitHub\\gamedev_jedi2\\Assets\\Scripts\\SecretDoor.cs",
+              "RelativeToolTip": "Assets\\Scripts\\SecretDoor.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-03-15T18:01:28.995Z",
+              "EditorCaption": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

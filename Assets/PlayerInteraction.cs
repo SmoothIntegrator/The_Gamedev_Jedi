@@ -215,6 +215,12 @@ public class PlayerInteraction : MonoBehaviour
             doorLock.OpenDoorUI();
             return;
         }
+        SecretDoor secretDoor = hit.collider.GetComponentInParent<SecretDoor>();
+        if (secretDoor != null)
+        {
+            secretDoor.ToggleDoor();
+            return;
+        }
         TorchPickup torch = hit.collider.GetComponentInParent<TorchPickup>();
         if (torch != null && !torch.IsHeld)
         {
@@ -575,6 +581,10 @@ public class PlayerInteraction : MonoBehaviour
         else if (hit.collider.GetComponentInParent<DoorLock>() != null)
         {
             prompt = "Press E to use keypad";
+        }
+        else if (hit.collider.GetComponentInParent<SecretDoor>() != null)
+        {
+            prompt = "Press E to open door";
         }
 
         if (string.IsNullOrEmpty(prompt))

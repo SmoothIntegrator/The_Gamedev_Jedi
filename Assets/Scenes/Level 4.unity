@@ -6653,6 +6653,10 @@ PrefabInstance:
       propertyPath: m_Intensity
       value: 40
       objectReference: {fileID: 0}
+    - target: {fileID: 6372376474044461636, guid: f48825a73f7f8324ab7cb8e2d5cb0b49, type: 3}
+      propertyPath: m_InnerSpotAngle
+      value: 21.70208
+      objectReference: {fileID: 0}
     - target: {fileID: 8899347056068387838, guid: f48825a73f7f8324ab7cb8e2d5cb0b49, type: 3}
       propertyPath: m_Name
       value: Spot_Door_L

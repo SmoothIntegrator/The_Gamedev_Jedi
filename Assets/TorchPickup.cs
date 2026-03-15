@@ -18,6 +18,7 @@ public class TorchPickup : MonoBehaviour
     public bool makeRigidbodyKinematicOnPickup = true;
 
     private bool _isHeld;
+    private Transform _socket;
     private Transform _pitchSource;
     private float _pitchVelocity;
     private float _counterPitch;
@@ -26,39 +27,29 @@ public class TorchPickup : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!_isHeld)
+        if (!_isHeld || _socket == null)
         {
             return;
         }
 
-        // Keep pose stable and apply pitch damping after camera updates.
-        transform.localPosition = heldLocalPosition;
-        transform.localScale = heldLocalScale;
-
-        Transform source = _pitchSource != null ? _pitchSource : transform.parent;
-        if (source == null)
-        {
-            return;
-        }
-
+        Transform source = _pitchSource != null ? _pitchSource : _socket;
         float camPitch = NormalizeAngle(source.localEulerAngles.x);
 
-        // If pitchFollow is 1, targetCounter is 0 (fully follows camera). If 0, we fully counteract pitch.
         float targetCounter = -camPitch * (1f - pitchFollow);
         _counterPitch = Mathf.SmoothDampAngle(_counterPitch, targetCounter, ref _pitchVelocity, Mathf.Max(0.001f, pitchDampTime));
 
         Vector3 euler = heldLocalEuler;
         euler.x += _counterPitch;
-        transform.localRotation = Quaternion.Euler(euler);
+
+        // Follow the socket in world space without parenting.
+        transform.position = _socket.TransformPoint(heldLocalPosition);
+        transform.rotation = _socket.rotation * Quaternion.Euler(euler);
+        transform.localScale = heldLocalScale;
     }
 
+    // Can be called repeatedly (e.g. after loading a new scene) to follow a new socket.
     public void PickUp(Transform socket)
     {
-        if (_isHeld)
-        {
-            return;
-        }
-
         if (socket == null)
         {
             Camera cam = Camera.main;
@@ -70,7 +61,8 @@ public class TorchPickup : MonoBehaviour
             return;
         }
 
-        // Prefer the camera that owns this socket as pitch source (fallback to Camera.main).
+        _socket = socket;
+
         Camera socketCamera = socket.GetComponentInParent<Camera>();
         if (socketCamera == null)
         {
@@ -78,10 +70,11 @@ public class TorchPickup : MonoBehaviour
         }
         _pitchSource = socketCamera != null ? socketCamera.transform : socket;
 
-        transform.SetParent(socket, false);
-        transform.localPosition = heldLocalPosition;
-        transform.localRotation = Quaternion.Euler(heldLocalEuler);
-        transform.localScale = heldLocalScale;
+        // Ensure the torch itself is not parented to the player so it can survive scene loads safely.
+        if (transform.parent != null)
+        {
+            transform.SetParent(null, true);
+        }
 
         if (makeRigidbodyKinematicOnPickup)
         {
@@ -105,25 +98,19 @@ public class TorchPickup : MonoBehaviour
         }
 
         _isHeld = true;
+        gameObject.SetActive(true);
     }
 
     public void PutAway()
     {
-        if (!_isHeld)
-        {
-            return;
-        }
-
-        // Detach so it does not stay under the camera when we disable it for inventory.
-        transform.SetParent(null, true);
         _isHeld = false;
+        _socket = null;
         _pitchVelocity = 0f;
         _counterPitch = 0f;
     }
 
     private static float NormalizeAngle(float degrees)
     {
-        // Converts 0..360 into -180..180 for stable smoothing.
         return Mathf.Repeat(degrees + 180f, 360f) - 180f;
     }
 }

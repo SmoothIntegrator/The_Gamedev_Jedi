@@ -150,6 +150,8 @@ MonoBehaviour:
   inspectImageShadowAlpha: 0.22
   inventoryThumbSize: 120
   inventoryThumbPadding: 14
+  heldItemSocket: {fileID: 0}
+  debugInteractionLogs: 0
   dialogueManager: {fileID: 0}
   playerMovementScript: {fileID: 0}
 --- !u!114 &758382384767172022
@@ -212,7 +214,7 @@ GameObject:
   - component: {fileID: 1525083220881147759}
   m_Layer: 0
   m_Name: Player_JulianCaesarean
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0

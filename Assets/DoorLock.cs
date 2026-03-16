@@ -9,6 +9,9 @@ public class DoorLock : MonoBehaviour
     public TMP_InputField passwordInput;
     public MonoBehaviour playerMovementScript;
     public string correctPassword = "RASEAC";
+    public string nextSceneName = "Level 2";
+    public bool useEndgameTransition = false;
+    public EndgameTransition endgameTransition;
 
     [SerializeField] private Button submitButton;
     [SerializeField] private Button closeButton;
@@ -87,9 +90,27 @@ public class DoorLock : MonoBehaviour
         }
 
         string entered = passwordInput.text.ToUpper().Trim();
-        if (entered == correctPassword)
+        string target = (correctPassword ?? "").ToUpper().Trim();
+        if (entered == target)
         {
-            SceneManager.LoadScene("Level 2");
+            CloseDoorUI();
+            if (useEndgameTransition)
+            {
+                EndgameTransition transition = endgameTransition != null
+                    ? endgameTransition
+                    : FindObjectOfType<EndgameTransition>();
+
+                if (transition != null)
+                {
+                    transition.Begin();
+                    return;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(nextSceneName))
+            {
+                SceneManager.LoadScene(nextSceneName);
+            }
         }
         else
         {
